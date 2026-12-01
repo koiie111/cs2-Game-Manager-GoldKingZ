@@ -59,6 +59,30 @@ try
     Check(!Configs.Instance.ChatAliases.Reload.Contains("!refresh") && Configs.Instance.ChatAliases.AimPunch == null);
 }
 finally { Directory.Delete(temp,true); }
+// Compare each action with the original lookup, including overlapping aliases and disabled modes.
+var sharedAliases = new Config();
+const string aliasFixture = "Console_Commands: !css_shared, css_console | Chat_Commands: Shared words";
+sharedAliases.Reload_GameManager.Reload_GameManager_CommandsInGame = aliasFixture;
+sharedAliases.Disable_AimPunch.DisableAimPunch_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_1.Custom_MuteSounds1_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_2.Custom_MuteSounds2_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_3.Custom_MuteSounds3_CommandsInGame = aliasFixture;
+sharedAliases.Disable_AimPunch.DisableAimPunch = 2;
+sharedAliases.Custom_MuteSounds_1.Custom_MuteSounds1 = 2;
+sharedAliases.Custom_MuteSounds_2.Custom_MuteSounds2 = 3;
+sharedAliases.Custom_MuteSounds_3.Custom_MuteSounds3 = 1;
+var prepared = sharedAliases.ChatAliases;
+var originalAliases = aliasFixture.ConvertCommands(true)!;
+foreach (var message in new[] { "!SHARED", "!console", "shared WORDS", "ordinary chat", "!console " })
+{
+    var expected = originalAliases.Any(alias => message.Equals(alias.Trim(), StringComparison.OrdinalIgnoreCase));
+    Check(prepared.Reload.Contains(message) == expected);
+    Check(prepared.AimPunch?.Contains(message) == expected);
+    Check(prepared.MuteSounds1?.Contains(message) == expected);
+    Check(prepared.MuteSounds2?.Contains(message) == expected);
+    Check(prepared.MuteSounds3 == null);
+}
+
 if (args.Contains("--chat-benchmark"))
 {
     foreach (var (scenario, message, permissions, expected) in new (string, string, string, bool)[]

@@ -59,6 +59,31 @@ try
     Check(!Configs.Instance.ChatAliases.Reload.Contains("!refresh") && Configs.Instance.ChatAliases.AimPunch == null);
 }
 finally { Directory.Delete(temp,true); }
+// say/say_team supplies the channel even when a previous SayText2 had a different scope.
+foreach (var (team, alive, dead) in new[] {
+    ("T", "T_ALIVE", "T_DEAD"),
+    ("CT", "CT_ALIVE", "CT_DEAD"),
+    ("SPEC", "SPEC", "SPEC")
+})
+{
+    foreach (var isDead in new[] { false, true })
+    {
+        var prefix = isDead ? dead : alive;
+        Check(ChatRouting.FormatKey(team, true, isDead) == prefix + "_TEAM");
+        Check(ChatRouting.FormatKey(team, false, isDead) == prefix + "_ALL");
+    }
+}
+foreach (var mode in new[] { 1, 2, 3 })
+{
+    foreach (var teamChat in new[] { false, true })
+    {
+        Check(ChatRouting.CanReceive(teamChat, mode, true, false));
+        Check(ChatRouting.CanReceive(teamChat, mode, false, false) == !teamChat);
+        Check(ChatRouting.CanReceive(teamChat, mode, true, true) == (mode != 2));
+        Check(ChatRouting.CanReceive(teamChat, mode, false, true) == (!teamChat && mode == 1));
+    }
+}
+
 // Compare each action with the original lookup, including overlapping aliases and disabled modes.
 var sharedAliases = new Config();
 const string aliasFixture = "Console_Commands: !css_shared, css_console | Chat_Commands: Shared words";

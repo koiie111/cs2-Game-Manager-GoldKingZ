@@ -854,20 +854,11 @@ public partial class MainPlugin : BasePlugin
         if (string.IsNullOrWhiteSpace(eventmessage)) return HookResult.Continue;
 
         string message = eventmessage.Trim();
-        bool TeamChat = false;
-        if (message_type.Equals("Cstrike_Chat_CT") || message_type.Equals("Cstrike_Chat_CT_Loc") || message_type.Equals("Cstrike_Chat_T") || message_type.Equals("Cstrike_Chat_T_Loc")
-        || message_type.Equals("Cstrike_Chat_Spec") || message_type.Equals("Cstrike_Chat_CT_Dead") || message_type.Equals("Cstrike_Chat_T_Dead"))
-        {
-            TeamChat = true;
-        }
+        if (g_Main.Player_Data.TryGetValue(player.Slot, out var data))
+            data.MessageType = message_type;
 
-        if (g_Main.Player_Data.TryGetValue(player.Slot, out var handle))
-        {
-            handle.MessageType = message_type;
-        }
-
-        Game_UserMessages.HookPlayerChat_UserMessages(um, player, message, TeamChat);
-
+        Globals_Static.messageMappings.TryGetValue(message_type, out var channel);
+        Game_UserMessages.HookPlayerChat_UserMessages(um, player, message, channel.ChatType == "TEAM", channel.State == "DEAD");
         return HookResult.Continue;
     }
 

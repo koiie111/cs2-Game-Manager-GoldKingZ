@@ -503,7 +503,7 @@ public class Game_UserMessages
         return HookResult.Continue;
     }
     
-    public HookResult HookPlayerChat_UserMessages(UserMessage? um, CCSPlayerController? player, string message, bool TeamChat)
+    public HookResult HookPlayerChat_UserMessages(UserMessage? um, CCSPlayerController? player, string message, bool teamChat, bool? senderDead = null)
     {
         if (!player.IsValid()) return HookResult.Continue;
 
@@ -541,7 +541,7 @@ public class Game_UserMessages
 
         if (Configs.Instance.Custom_ChatMessages)
         {
-            Handle_CustomChatMessages(player!, message, null!, um!);
+            Handle_CustomChatMessages(player!, message, teamChat, senderDead, um);
         }
 
         return HookResult.Continue;
@@ -685,7 +685,7 @@ public class Game_UserMessages
         return false;
     }
 
-    public static void Handle_CustomChatMessages(CCSPlayerController player, string message, CommandInfo commandInfo = null!, UserMessage um = null!)
+    private static void Handle_CustomChatMessages(CCSPlayerController player, string message, bool teamChat, bool? senderDead, UserMessage? um)
     {
         if (!Configs.Instance.Custom_ChatMessages) return;
         if (!MainPlugin.Instance.g_Main.Player_Data.TryGetValue(player.Slot, out var playerData)) return;
@@ -698,42 +698,25 @@ public class Game_UserMessages
 
         if (onetime)
         {
-            string messageKey = Helper.DetermineMessageKey(playerData.MessageType, player);
-            string chatType = messageKey.Split('_').ElementAtOrDefault(2) ?? "ALL";
-            bool MessageIsTeamSided = chatType == "TEAM";
+            var senderTeam = (CsTeam)player.TeamNum;
+            var team = senderTeam switch
+            {
+                CsTeam.Terrorist => "T",
+                CsTeam.CounterTerrorist => "CT",
+                _ => "SPEC"
+            };
+            var messageKey = ChatRouting.FormatKey(team, teamChat, senderDead ?? !player.IsAlive());
             var GetValues = Helper.GetValuesInJson(player, messageKey);
             if (!string.IsNullOrEmpty(GetValues.formatString))
             {
+                var mode = Configs.Instance.Custom_ChatMessages_Mode;
+                var restrictDead = mode != 1 && !player.IsAlive();
                 string? formattedMessage = null;
                 foreach (var players in Helper.GetPlayersController(false, false, false))
                 {
                     if (!players.IsValid()) continue;
-
-                    bool canSeeMessage = true;
-
-                    switch (Configs.Instance.Custom_ChatMessages_Mode)
-                    {
-                        case 1:
-                            canSeeMessage = true;
-                            break;
-
-                        case 2:
-                            if (players.IsAlive() && !player.IsAlive())
-                                canSeeMessage = false;
-                            break;
-
-                        case 3:
-                            if (players.IsAlive() && !player.IsAlive())
-                            {
-                                if (players.TeamNum != player.TeamNum)
-                                    canSeeMessage = false;
-                            }
-                            break;
-                    }
-
-                    if (MessageIsTeamSided && players.TeamNum != player.TeamNum) continue;
-
-                    if (!canSeeMessage) continue;
+                    if ((teamChat || restrictDead) && !ChatRouting.CanReceive(teamChat, mode, (CsTeam)players.TeamNum == senderTeam,
+                        restrictDead && players.IsAlive())) continue;
 
                     formattedMessage ??= GetValues.formatString.ReplaceChatMessages(clan_chat: GetValues.ClanTag_Chat ?? "", clan_scoreboard: GetValues.ClanTag_ScoreBoard ?? "", PlayerName: player.PlayerName.RemoveColorNames(), location: player.PlayerPawn.Value?.LastPlaceName ?? "", message: message.RemoveColorNames(), team_color: player.TeamNum.ToTeamColor());
                     Helper.AdvancedPlayerPrintToChat(players, null!, formattedMessage);

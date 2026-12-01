@@ -885,34 +885,6 @@ public partial class Helper
         return (Nade_Decoyy, Nade_Flashbangg, Nade_Incgrenadee, Nade_Molotovv, Nade_Smokegrenadee, Nade_Hegrenadee, JoinTeam_SPECC, JoinTeam_CTT, JoinTeam_TT, BotTakeOverr, ClanTag_ScoreBoardd, ClanTag_Chatt, anyFormat);
     }
 
-    public static string DetermineMessageKey(string messagename, CCSPlayerController player)
-    {
-        CsTeam team = (CsTeam)player.TeamNum;
-        string teamStr = team switch
-        {
-            CsTeam.CounterTerrorist => "CT",
-            CsTeam.Terrorist => "T",
-            _ => "SPEC"
-        };
-
-        if (!Globals_Static.messageMappings.TryGetValue(messagename, out var mapping))
-        {
-            mapping = ("ALIVE", "ALL");
-        }
-
-        string stateStr = mapping.State;
-        string chatType = mapping.ChatType;
-
-        if (teamStr == "SPEC")
-        {
-            return $"{teamStr}_{chatType}";
-        }
-        else
-        {
-            return $"{teamStr}_{stateStr}_{chatType}";
-        }
-    }
-
     public static void ReloadPlayersGlobals()
     {
         foreach (var players in GetPlayersController(true, false, false))

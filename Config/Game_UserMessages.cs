@@ -523,42 +523,21 @@ public class Game_UserMessages
             }
         }
 
-        if (Configs.Instance.Reload_GameManager.Reload_GameManager_CommandsInGame.ConvertCommands(true)?.Any(c => message.Equals(c.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
-        {
+        var aliases = Configs.Instance.ChatAliases;
+        if (aliases.Reload.Contains(message))
             Handle_ReloadPlugin(player!, null!, um!);
-        }
 
-        if (Configs.Instance.Disable_AimPunch.DisableAimPunch > 1)
-        {
-            if (Configs.Instance.Disable_AimPunch.DisableAimPunch_CommandsInGame.ConvertCommands(true)?.Any(c => message.Equals(c.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
-            {
-                Handle_AimPunch(player!, null!, um!);
-            }
-        }
+        if (aliases.AimPunch?.Contains(message) == true)
+            Handle_AimPunch(player!, null!, um!);
 
-        if (Configs.Instance.Custom_MuteSounds_1.Custom_MuteSounds1 > 1)
-        {
-            if (Configs.Instance.Custom_MuteSounds_1.Custom_MuteSounds1_CommandsInGame.ConvertCommands(true)?.Any(c => message.Equals(c.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
-            {
-                Handle_Custom_MuteSounds1(player!, null!, um!);
-            }
-        }
+        if (aliases.MuteSounds1?.Contains(message) == true)
+            Handle_Custom_MuteSounds1(player!, null!, um!);
 
-        if (Configs.Instance.Custom_MuteSounds_2.Custom_MuteSounds2 > 1)
-        {
-            if (Configs.Instance.Custom_MuteSounds_2.Custom_MuteSounds2_CommandsInGame.ConvertCommands(true)?.Any(c => message.Equals(c.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
-            {
-                Handle_Custom_MuteSounds2(player!, null!, um!);
-            }
-        }
+        if (aliases.MuteSounds2?.Contains(message) == true)
+            Handle_Custom_MuteSounds2(player!, null!, um!);
 
-        if (Configs.Instance.Custom_MuteSounds_3.Custom_MuteSounds3 > 1)
-        {
-            if (Configs.Instance.Custom_MuteSounds_3.Custom_MuteSounds3_CommandsInGame.ConvertCommands(true)?.Any(c => message.Equals(c.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
-            {
-                Handle_Custom_MuteSounds3(player!, null!, um!);
-            }
-        }
+        if (aliases.MuteSounds3?.Contains(message) == true)
+            Handle_Custom_MuteSounds3(player!, null!, um!);
 
         if (Configs.Instance.Custom_ChatMessages)
         {
@@ -617,7 +596,7 @@ public class Game_UserMessages
     {
         if (Configs.Instance.AntiFlood_Messages <= 0) return false;
         if (!MainPlugin.Instance.g_Main.Player_Data.TryGetValue(player.Slot, out var playerData)) return false;
-        if (Configs.Instance.AntiFlood_Ignore_Flags.HasValidPermissionData() && Helper.IsPlayerInGroupPermission(player, Configs.Instance.AntiFlood_Ignore_Flags)) return false;
+        if (Configs.Instance.ChatAliases.HasAntiFloodExceptions && Helper.IsPlayerInGroupPermission(player, Configs.Instance.AntiFlood_Ignore_Flags)) return false;
 
         bool onetime = (DateTime.Now - playerData.AntiFlood_CountTime).TotalSeconds > 0.4;
         if (onetime) playerData.AntiFlood_CountTime = DateTime.Now;
@@ -725,6 +704,7 @@ public class Game_UserMessages
             var GetValues = Helper.GetValuesInJson(player, messageKey);
             if (!string.IsNullOrEmpty(GetValues.formatString))
             {
+                string? formattedMessage = null;
                 foreach (var players in Helper.GetPlayersController(false, false, false))
                 {
                     if (!players.IsValid()) continue;
@@ -755,8 +735,8 @@ public class Game_UserMessages
 
                     if (!canSeeMessage) continue;
 
-                    var message_formate = GetValues.formatString?.ReplaceChatMessages(clan_chat: GetValues.ClanTag_Chat ?? "", clan_scoreboard: GetValues.ClanTag_ScoreBoard ?? "", PlayerName: player.PlayerName.RemoveColorNames(), location: player.PlayerPawn.Value?.LastPlaceName ?? "", message: message.RemoveColorNames(), team_color: player.TeamNum.ToTeamColor());
-                    Helper.AdvancedPlayerPrintToChat(players, null!, message_formate!);
+                    formattedMessage ??= GetValues.formatString.ReplaceChatMessages(clan_chat: GetValues.ClanTag_Chat ?? "", clan_scoreboard: GetValues.ClanTag_ScoreBoard ?? "", PlayerName: player.PlayerName.RemoveColorNames(), location: player.PlayerPawn.Value?.LastPlaceName ?? "", message: message.RemoveColorNames(), team_color: player.TeamNum.ToTeamColor());
+                    Helper.AdvancedPlayerPrintToChat(players, null!, formattedMessage);
                 }
             }
         }

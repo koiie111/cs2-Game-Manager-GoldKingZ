@@ -55,19 +55,19 @@ public class Game_Listeners
 
     public HookResult BlockCommands_Listener(CCSPlayerController? player, CommandInfo info)
     {
-        if (!player.IsValid()
-        ||Configs.Instance.Block_Commands.Block_Commands_Ignore_Flags.HasValidPermissionData() && Helper.IsPlayerInGroupPermission(player, Configs.Instance.Block_Commands.Block_Commands_Ignore_Flags)) return HookResult.Continue;
+        if (!player.IsValid()) return HookResult.Continue;
 
         var cfg = Configs.Instance.Block_Commands;
         if (cfg.Block_Commands_StartWith.Count == 0 && cfg.Block_Commands_Contains.Count == 0) return HookResult.Continue;
-        var commands = info.GetCommandString.ToString();
-        if (CommandRules.Matches(commands, cfg.Block_Commands_StartWith, cfg.Block_Commands_StartWith_IgnoreCase,
-            cfg.Block_Commands_Contains, cfg.Block_Commands_Contains_IgnoreCase))
-        {
-            Helper.AdvancedPlayerPrintToChat(player, info, MainPlugin.Instance.Localizer["PrintToChatToPlayer.BlockCommands"], commands);
-            return HookResult.Handled;
-        }
 
-        return HookResult.Continue;
+        var command = info.GetCommandString;
+        if (!CommandRules.Matches(command, cfg.Block_Commands_StartWith, cfg.Block_Commands_StartWith_IgnoreCase,
+            cfg.Block_Commands_Contains, cfg.Block_Commands_Contains_IgnoreCase)) return HookResult.Continue;
+
+        if (cfg.Block_Commands_Ignore_Flags.HasValidPermissionData() &&
+            Helper.IsPlayerInGroupPermission(player, cfg.Block_Commands_Ignore_Flags)) return HookResult.Continue;
+
+        Helper.AdvancedPlayerPrintToChat(player, info, MainPlugin.Instance.Localizer["PrintToChatToPlayer.BlockCommands"], command);
+        return HookResult.Handled;
     }
 }

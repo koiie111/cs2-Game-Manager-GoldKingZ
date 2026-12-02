@@ -23,6 +23,13 @@ bytes and times are synthetic, not native or full-tick costs. Stopwatch allocati
 is outside the measured interval. A real countdown boundary can allocate one new
 localized string per active user, as intended.
 
+Run `dotnet run --project tests/Tests.csproj -c Release --no-restore -- --chat-benchmark`
+with `DOTNET_TieredCompilation=0` to compare the original per-message alias and
+anti-flood exception parsing with the prepared configuration. The benchmark
+covers an ordinary message, a reload alias and a configured exception. It
+measures managed lookups and allocations, excluding command execution and
+message transport.
+
 `python tests/verify_measurements.py` independently validates the nine historical
 idle raw inputs, their SHA256 and nearest-rank statistics, plus delivery counts
 in all 24 new runtime windows. Their provenance and limitations are in

@@ -885,34 +885,6 @@ public partial class Helper
         return (Nade_Decoyy, Nade_Flashbangg, Nade_Incgrenadee, Nade_Molotovv, Nade_Smokegrenadee, Nade_Hegrenadee, JoinTeam_SPECC, JoinTeam_CTT, JoinTeam_TT, BotTakeOverr, ClanTag_ScoreBoardd, ClanTag_Chatt, anyFormat);
     }
 
-    public static string DetermineMessageKey(string messagename, CCSPlayerController player)
-    {
-        CsTeam team = (CsTeam)player.TeamNum;
-        string teamStr = team switch
-        {
-            CsTeam.CounterTerrorist => "CT",
-            CsTeam.Terrorist => "T",
-            _ => "SPEC"
-        };
-
-        if (!Globals_Static.messageMappings.TryGetValue(messagename, out var mapping))
-        {
-            mapping = ("ALIVE", "ALL");
-        }
-
-        string stateStr = mapping.State;
-        string chatType = mapping.ChatType;
-
-        if (teamStr == "SPEC")
-        {
-            return $"{teamStr}_{chatType}";
-        }
-        else
-        {
-            return $"{teamStr}_{stateStr}_{chatType}";
-        }
-    }
-
     public static void ReloadPlayersGlobals()
     {
         foreach (var players in GetPlayersController(true, false, false))
@@ -1297,20 +1269,17 @@ public partial class Helper
                 g_Main.CbaseWeapons.RemoveAt(i);
             }
         }
-        foreach (var weaponClass in searchNamesCached)
+        foreach (var entity in FindCleanupCandidates(searchNamesCached))
         {
-            foreach (var entity in Utilities.FindAllEntitiesByDesignerName<CBaseEntity>(weaponClass))
+            if (entity == null || !entity.IsValid || g_Main.CbaseWeapons.Contains(entity)) continue;
+
+            var asWeapon = entity.As<CBasePlayerWeapon>();
+            string realName = CheckSilencerWeapons(asWeapon);
+            if (!allWeaponsToCleanCached.Contains(realName)) continue;
+
+            if (entity.OwnerEntity == null || !entity.OwnerEntity.IsValid)
             {
-                if (entity == null || !entity.IsValid || g_Main.CbaseWeapons.Contains(entity)) continue;
-
-                var asWeapon = entity.As<CBasePlayerWeapon>();
-                string realName = CheckSilencerWeapons(asWeapon);
-                if (!allWeaponsToCleanCached.Contains(realName)) continue;
-
-                if (entity.OwnerEntity == null || !entity.OwnerEntity.IsValid)
-                {
-                    g_Main.CbaseWeapons.Add(entity);
-                }
+                g_Main.CbaseWeapons.Add(entity);
             }
         }
         for (int i = g_Main.CbaseWeapons.Count - 1; i >= Configs.Instance.AutoClean_MaxWeaponsOnGround; i--)
@@ -1326,6 +1295,42 @@ public partial class Helper
         }
     }
     
+    private static IEnumerable<CBaseEntity> FindCleanupCandidates(HashSet<string> searchNames)
+    {
+        if (searchNames.Count == 0) yield break;
+        if (searchNames.Count == 1)
+        {
+            foreach (var entity in Utilities.FindAllEntitiesByDesignerName<CBaseEntity>(searchNames.First()))
+                yield return entity;
+            yield break;
+        }
+
+        // Match the SDK's case-sensitive substring search and class-major traversal order.
+        var classes = searchNames.ToArray();
+        var matches = new List<CBaseEntity>?[classes.Length];
+        for (var identity = new CEntityIdentity(CounterStrikeSharp.API.Modules.Entities.EntitySystem.FirstActiveEntity);
+             identity != null && identity.Handle != IntPtr.Zero;
+             identity = identity.Next)
+        {
+            var name = identity.DesignerName;
+            if (name == null) continue;
+            CBaseEntity? entity = null;
+            for (var i = 0; i < classes.Length; i++)
+            {
+                if (!name.Contains(classes[i], StringComparison.Ordinal)) continue;
+                entity ??= new PointerTo<CBaseEntity>(identity.Handle).Value;
+                (matches[i] ??= new List<CBaseEntity>()).Add(entity);
+            }
+        }
+
+        foreach (var group in matches)
+        {
+            if (group == null) continue;
+            foreach (var entity in group)
+                yield return entity;
+        }
+    }
+
     public class MenuEntry
     {
         [String("SteamIDs", "Flags", "Groups")]

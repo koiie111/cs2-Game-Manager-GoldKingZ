@@ -29,18 +29,127 @@ try
     var configPath=Path.Combine(temp,"config/config.json");
     File.WriteAllText(configPath,"""{"BlockPing":true,"BlockNameChanger":1,"HideBloodAndHsSpark":true,"Ignore_BombPlantedHUDMessages":true}""");
     Configs.Load(temp); Check(Configs.Instance.BlockPing==1);Check(Configs.Instance.BlockNameChanger==1);Check(Configs.Instance.HideBloodDecals);Check(Configs.Instance.HideHeadShotSpark);Check(Configs.Instance.Ignore_BombPlantedHUDMessagesAndSound);Check(File.Exists(configPath+".pre-upgrade"));
+    var defaultAliases = Configs.Instance.ChatAliases;
+    Check(defaultAliases.Reload.Contains("!RELOADGM") && !defaultAliases.Reload.Contains("ordinary chat"));
+    Check(!defaultAliases.HasAntiFloodExceptions);
+
+    File.WriteAllText(configPath, """
+        {"Reload_GameManager":{"Reload_GameManager_CommandsInGame":"Console_Commands: !css_refresh, !update | Chat_Commands: update now"},
+         "Disable_AimPunch":{"DisableAimPunch":2,"DisableAimPunch_CommandsInGame":"Console_Commands: css_refresh | Chat_Commands: aim now"},
+         "AntiFlood_Ignore_Flags":"Flags: @css/root"}
+        """);
+    Configs.Load(temp);
+    var aliasesA = Configs.Instance.ChatAliases;
+    Check(aliasesA.Reload.SetEquals(new[] { "!refresh", "!update", "UPDATE NOW" }));
+    Check(aliasesA.AimPunch?.Contains("!REFRESH") == true && aliasesA.AimPunch.Contains("aim now"));
+    Check(aliasesA.MuteSounds1 == null && aliasesA.HasAntiFloodExceptions);
+    Check(ReferenceEquals(aliasesA, Configs.Instance.ChatAliases));
+
     foreach(var invalid in new[]{"null","[]","{bad json"})
     {
         var prior = Configs.Instance; bool detached = false;
         File.WriteAllText(configPath,invalid);bool failed=false;try { Configs.Load(temp, () => detached = true); } catch(InvalidDataException) { failed=true; }Check(failed);Check(File.ReadAllText(configPath)==invalid);
         Check(!detached && ReferenceEquals(Configs.Instance, prior));
+        Check(ReferenceEquals(aliasesA, Configs.Instance.ChatAliases));
     }
     File.WriteAllText(configPath, "{\"BlockNameChanger\":2}");
     var beforeReload = Configs.Instance; bool applied = false;
     Configs.Load(temp, () => { Check(ReferenceEquals(Configs.Instance, beforeReload)); applied = true; });
     Check(applied && Configs.Instance.BlockNameChanger == 2);
+    Check(!Configs.Instance.ChatAliases.Reload.Contains("!refresh") && Configs.Instance.ChatAliases.AimPunch == null);
 }
 finally { Directory.Delete(temp,true); }
+// say/say_team supplies the channel even when a previous SayText2 had a different scope.
+foreach (var (team, alive, dead) in new[] {
+    ("T", "T_ALIVE", "T_DEAD"),
+    ("CT", "CT_ALIVE", "CT_DEAD"),
+    ("SPEC", "SPEC", "SPEC")
+})
+{
+    foreach (var isDead in new[] { false, true })
+    {
+        var prefix = isDead ? dead : alive;
+        Check(ChatRouting.FormatKey(team, true, isDead) == prefix + "_TEAM");
+        Check(ChatRouting.FormatKey(team, false, isDead) == prefix + "_ALL");
+    }
+}
+foreach (var mode in new[] { 1, 2, 3 })
+{
+    foreach (var teamChat in new[] { false, true })
+    {
+        Check(ChatRouting.CanReceive(teamChat, mode, true, false));
+        Check(ChatRouting.CanReceive(teamChat, mode, false, false) == !teamChat);
+        Check(ChatRouting.CanReceive(teamChat, mode, true, true) == (mode != 2));
+        Check(ChatRouting.CanReceive(teamChat, mode, false, true) == (!teamChat && mode == 1));
+    }
+}
+
+// Compare each action with the original lookup, including overlapping aliases and disabled modes.
+var sharedAliases = new Config();
+const string aliasFixture = "Console_Commands: !css_shared, css_console | Chat_Commands: Shared words";
+sharedAliases.Reload_GameManager.Reload_GameManager_CommandsInGame = aliasFixture;
+sharedAliases.Disable_AimPunch.DisableAimPunch_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_1.Custom_MuteSounds1_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_2.Custom_MuteSounds2_CommandsInGame = aliasFixture;
+sharedAliases.Custom_MuteSounds_3.Custom_MuteSounds3_CommandsInGame = aliasFixture;
+sharedAliases.Disable_AimPunch.DisableAimPunch = 2;
+sharedAliases.Custom_MuteSounds_1.Custom_MuteSounds1 = 2;
+sharedAliases.Custom_MuteSounds_2.Custom_MuteSounds2 = 3;
+sharedAliases.Custom_MuteSounds_3.Custom_MuteSounds3 = 1;
+var prepared = sharedAliases.ChatAliases;
+var originalAliases = aliasFixture.ConvertCommands(true)!;
+foreach (var message in new[] { "!SHARED", "!console", "shared WORDS", "ordinary chat", "!console " })
+{
+    var expected = originalAliases.Any(alias => message.Equals(alias.Trim(), StringComparison.OrdinalIgnoreCase));
+    Check(prepared.Reload.Contains(message) == expected);
+    Check(prepared.AimPunch?.Contains(message) == expected);
+    Check(prepared.MuteSounds1?.Contains(message) == expected);
+    Check(prepared.MuteSounds2?.Contains(message) == expected);
+    Check(prepared.MuteSounds3 == null);
+}
+
+if (args.Contains("--chat-benchmark"))
+{
+    foreach (var (scenario, message, permissions, expected) in new (string, string, string, bool)[]
+    {
+        ("ordinary", "an ordinary message", "SteamIDs:  | Flags:  | Groups: ", false),
+        ("alias", "!RELOADGM", "SteamIDs:  | Flags:  | Groups: ", true),
+        ("configured exceptions", "an ordinary message", "Flags: @css/root", true)
+    })
+    {
+        var config = new Config { AntiFlood_Ignore_Flags = permissions };
+        bool Original() => config.AntiFlood_Ignore_Flags.HasValidPermissionData()
+            | (config.Reload_GameManager.Reload_GameManager_CommandsInGame.ConvertCommands(true)
+                ?.Any(alias => message.Equals(alias.Trim(), StringComparison.OrdinalIgnoreCase)) == true);
+        var aliases = config.ChatAliases;
+        bool Prepared() => aliases.HasAntiFloodExceptions | aliases.Reload.Contains(message);
+
+        var variants = new (string Name, Func<bool> Action)[] { ("original", Original), ("prepared", Prepared) };
+        foreach (var (_, action) in variants)
+        {
+            for (var i = 0; i < 10_000; i++) action();
+            Check(action() == expected);
+        }
+
+        for (var window = 0; window < 3; window++)
+        {
+            foreach (var (name, action) in variants)
+            {
+                const int operations = 100_000;
+                var hits = 0;
+                var bytes = GC.GetAllocatedBytesForCurrentThread();
+                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (var i = 0; i < operations; i++) if (action()) hits++;
+                var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
+                Check(hits == (expected ? operations : 0));
+                Console.WriteLine(FormattableString.Invariant(
+                    $"{scenario} {name} {operations} calls: {elapsed.TotalMilliseconds:F3} ms; {allocated / operations} B/call"));
+            }
+        }
+    }
+}
+
 var ruleDir = Path.Combine(Path.GetTempPath(), "gm-rules-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(ruleDir);
 try

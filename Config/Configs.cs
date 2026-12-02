@@ -387,6 +387,9 @@ namespace Game_Manager_GoldKingZ.Config
 
     public class Config
     {
+        private ChatCommandAliases? chatAliases;
+        internal ChatCommandAliases ChatAliases => chatAliases ??= new ChatCommandAliases(this);
+
         [BreakLine("----------------------------[ ↓ Plugin Info ↓ ]----------------------------{nextline}")]
         [Info("Version")]
         [Info("Github")]
@@ -1138,9 +1141,11 @@ namespace Game_Manager_GoldKingZ.Config
 
             if (!File.Exists(candidatePath))
             {
+                var defaults = new Config();
+                _ = defaults.ChatAliases;
                 beforeApply?.Invoke();
                 filePath = candidatePath;
-                Instance = new Config();
+                Instance = defaults;
                 Save();
                 return;
             }
@@ -1171,6 +1176,7 @@ namespace Game_Manager_GoldKingZ.Config
                 ValidateStringRecursive(candidate);
                 ValidateRangesRecursive(candidate);
                 ValidateForceStringRecursive(candidate);
+                _ = candidate.ChatAliases;
                 if (!File.Exists(candidatePath + ".pre-upgrade")) File.Copy(candidatePath, candidatePath + ".pre-upgrade");
             }
             catch (Exception ex)

@@ -661,25 +661,11 @@ public class Game_UserMessages
             }
         }
 
-        if (Configs.Instance.Filter_Players_Chat == 2 || Configs.Instance.Filter_Players_Chat == 3)
+        if (DomainFilter.ContainsBlockedUrl(message, Configs.Instance.Filter_Players_Chat, Configs.Instance.Filter_Whitelist_URLs))
         {
-            var urlMatches = Regex.Matches(
-                msgNoSpaces,
-                @"(?:https?:\/\/)?(?:www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/[^\s]*)?",
-                RegexOptions.IgnoreCase | RegexOptions.Compiled
-            );
-
-            bool hasBlockedUrl = urlMatches.Cast<Match>()
-                .Select(m => m.Value.Trim())
-                .Where(u => !string.IsNullOrEmpty(u))
-                .Any(url => !Helper.IsUrlWhitelisted(url, Configs.Instance.Filter_Whitelist_URLs));
-
-            if (hasBlockedUrl)
-            {
-                if (onetime) Helper.AdvancedPlayerPrintToChat(player, commandInfo, MainPlugin.Instance.Localizer["PrintToChatToPlayer.Filter.URLs"]);
-                um?.Recipients.Clear();
-                return true;
-            }
+            if (onetime) Helper.AdvancedPlayerPrintToChat(player, commandInfo, MainPlugin.Instance.Localizer["PrintToChatToPlayer.Filter.URLs"]);
+            um?.Recipients.Clear();
+            return true;
         }
 
         return false;

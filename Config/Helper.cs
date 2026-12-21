@@ -969,26 +969,12 @@ public partial class Helper
                 }
             }
 
-            if (Configs.Instance.Filter_Players_Names == 2 || Configs.Instance.Filter_Players_Names == 3)
+            string nameWithoutUrls = DomainFilter.RemoveBlockedUrls(
+                cleanedName, Configs.Instance.Filter_Players_Names, Configs.Instance.Filter_Whitelist_URLs);
+            if (nameWithoutUrls != cleanedName)
             {
-                var urlMatches = Regex.Matches(
-                    cleanedName,
-                    @"(?:https?:\/\/)?(?:www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/[^\s]*)?",
-                    RegexOptions.IgnoreCase | RegexOptions.Compiled
-                );
-                var blockedUrls = urlMatches.Cast<Match>()
-                    .Select(m => m.Value.Trim())
-                    .Where(u => !string.IsNullOrEmpty(u))
-                    .Where(u => !IsUrlWhitelisted(u, Configs.Instance.Filter_Whitelist_URLs))
-                    .ToList();
-                if (blockedUrls.Count > 0)
-                {
-                    cleanedName = blockedUrls.Aggregate(
-                        cleanedName,
-                        (current, badUrl) => Regex.Replace(current, Regex.Escape(badUrl), "", RegexOptions.IgnoreCase)
-                    );
-                    shouldRename = true;
-                }
+                cleanedName = nameWithoutUrls;
+                shouldRename = true;
             }
 
             if (shouldRename)
@@ -1369,57 +1355,6 @@ public partial class Helper
     {
         try { ApplyRules(PrepareRules(true)); }
         catch (InvalidDataException ex) { DebugMessage(ex.Message + "; previous rules retained.", 0); }
-    }
-
-    public static bool IsUrlWhitelisted(string detectedUrl, List<string> whitelist)
-    {
-        var normalizedDetected = detectedUrl.Replace(" ", "").ToLower();
-
-        foreach (var whitelistEntry in whitelist)
-        {
-            var normalizedWhitelist = whitelistEntry.Trim().Replace(" ", "").ToLower();
-
-            var schemeless = normalizedWhitelist
-                .Replace("https://", "")
-                .Replace("http://", "");
-
-            var slashIdx = schemeless.IndexOf('/');
-            bool hasPath = slashIdx >= 0 && slashIdx < schemeless.Length - 1;
-
-            if (hasPath)
-            {
-                var detectedSchemeless = normalizedDetected
-                    .Replace("https://", "")
-                    .Replace("http://", "");
-
-                if (detectedSchemeless.StartsWith("www.")) detectedSchemeless = detectedSchemeless.Substring(4);
-                if (schemeless.StartsWith("www.")) schemeless = schemeless.Substring(4);
-
-                if (detectedSchemeless.TrimEnd('/') == schemeless.TrimEnd('/'))
-                    return true;
-            }
-            else
-            {
-                var whitelistDomain = GetDomain(normalizedWhitelist);
-                var detectedDomain  = GetDomain(normalizedDetected);
-
-                if (detectedDomain == whitelistDomain)
-                    return true;
-            }
-        }
-        return false;
-    }
-
-    public static string GetDomain(string url)
-    {
-        url = url.Replace("https://", "").Replace("http://", "");
-        if (url.StartsWith("www.")) url = url.Substring(4);
-
-        var slashIndex = url.IndexOf('/');
-        if (slashIndex >= 0)
-            url = url.Substring(0, slashIndex);
-
-        return url.TrimEnd('/');
     }
 
     public static BlockMapSaying_Rule? GetBlockMapSayingRule()

@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources/IanaRootZones.txt" LogicalName="IanaRootZones.txt" />
     <Compile Remove="tests/**/*.cs;benchmarks/**/*.cs" />
     <Reference Include="cs2-ClientPrefs-GoldKingZ.Shared">
       <HintPath>ClientPrefs-GoldKingZ.Shared.dll</HintPath>

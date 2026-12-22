@@ -5,7 +5,7 @@ internal static class DomainFilterTests
     internal static void Run(Action<bool> check)
     {
         string[] empty = [];
-        string[] whitelist = [" https://www.OK.ru/ ", "https://site.ru/allowed/", "пример.рф"];
+        string[] whitelist = [" https://www.EXAMPLE.com/ ", "https://site.ru/allowed/", "пример.рф"];
 
         void CheckCase(string input, string expectedName, IReadOnlyList<string> allowed, int mode = 2)
         {
@@ -20,6 +20,12 @@ internal static class DomainFilterTests
         CheckCase("site.com123", "site.com123", empty);
         CheckCase("site.com-fake", "site.com-fake", empty);
         CheckCase("site.ru", "", empty);
+        CheckCase("4ill.ru https://panel.4ill.ru/shop", "4ill.ru https://panel.4ill.ru/shop", empty);
+        CheckCase("https://store.STEAMPOWERED.com/app/730", "https://store.STEAMPOWERED.com/app/730", empty);
+        CheckCase("https://t.me/4ill https://discord.gg/example", "https://t.me/4ill https://discord.gg/example", empty);
+        CheckCase("youtube.com and site.ru", "youtube.com and ", empty);
+        CheckCase("steamcommunity.com.site.ru", "", empty);
+        CheckCase("fakesteamcommunity.com", "", empty);
         CheckCase("site.ru now", " now", empty);
         CheckCase("site .ru", "site .ru", empty);
         CheckCase("site. ru", "site. ru", empty);
@@ -31,9 +37,9 @@ internal static class DomainFilterTests
         CheckCase("игрок пример.рф", "игрок ", empty);
         CheckCase("https://sub.site.RU/path", "", empty);
         CheckCase("xn--e1afmkfd.xn--p1ai", "", empty);
-        CheckCase("go ok.ru now", "go ok.ru now", whitelist);
-        CheckCase("ok.ru site.ru", "ok.ru ", whitelist);
-        CheckCase("play.ok.ru", "", whitelist);
+        CheckCase("go example.com now", "go example.com now", whitelist);
+        CheckCase("example.com site.ru", "example.com ", whitelist);
+        CheckCase("play.example.com", "", whitelist);
         CheckCase("https://WWW.site.RU/ALLOWED/", "https://WWW.site.RU/ALLOWED/", whitelist);
         CheckCase("site.ru/allowed/extra", "", whitelist);
         CheckCase("site.ru", "", whitelist);

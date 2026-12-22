@@ -172,6 +172,7 @@ Check(!CommandRules.Matches("say forbidden", Array.Empty<string>(), true, new[] 
 Check(!CommandRules.Matches("CSS_test", new[] { "css_" }, false, Array.Empty<string>(), true));
 Check(!CommandRules.Matches("anything", Array.Empty<string>(), true, Array.Empty<string>(), true));
 RuntimeChecks.Run(Check);
+DomainFilterTests.Run(Check);
 Console.WriteLine($"PASS {assertions} assertions. Pure managed behavior only; CSS integration pending.");
 
 if (args.Contains("--benchmark"))

@@ -592,6 +592,16 @@ public class Game_UserMessages
 
     #region Handles
 
+    private static void PrintAntiFloodNotice(CCSPlayerController player, int seconds)
+    {
+        const string key = "PrintToChatToPlayer.AntiFlood.Blocked";
+        var notice = MainPlugin.Instance.Localizer[key];
+        var message = notice.ResourceNotFound
+            ? "{green}[Антифлуд] {grey}Подождите ещё {0} сек. перед отправкой сообщения."
+            : notice.Value;
+        Helper.AdvancedPlayerPrintToChat(player, null!, message, seconds);
+    }
+
     public static bool Handle_AntiFlood(CCSPlayerController player, UserMessage um = null!)
     {
         if (Configs.Instance.AntiFlood_Messages <= 0) return false;
@@ -604,7 +614,7 @@ public class Game_UserMessages
         if (playerData.AntiFlood_BlockedUntil > DateTime.Now)
         {
             var remaining = (playerData.AntiFlood_BlockedUntil - DateTime.Now).TotalSeconds;
-            if (onetime) Helper.AdvancedPlayerPrintToChat(player, null!, MainPlugin.Instance.Localizer["PrintToChatToPlayer.AntiFlood.Blocked"], (int)Math.Ceiling(remaining));
+            if (onetime) PrintAntiFloodNotice(player, (int)Math.Ceiling(remaining));
             um?.Recipients.Clear();
             return true;
         }
@@ -622,7 +632,7 @@ public class Game_UserMessages
             playerData.AntiFlood_BlockedUntil = DateTime.Now.AddSeconds(Configs.Instance.AntiFlood_PunishCooldown);
             playerData.AntiFlood_Times = 0;
 
-            if (onetime) Helper.AdvancedPlayerPrintToChat(player, null!, MainPlugin.Instance.Localizer["PrintToChatToPlayer.AntiFlood.Blocked"], Configs.Instance.AntiFlood_PunishCooldown);
+            if (onetime) PrintAntiFloodNotice(player, Configs.Instance.AntiFlood_PunishCooldown);
             um?.Recipients.Clear();
             return true;
         }
